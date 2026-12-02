@@ -60,7 +60,21 @@ button[aria-pressed=false]{color:var(--soft)}
 .mid{display:flex;flex-direction:column;align-items:center;gap:3px;padding-bottom:20px}
 .goal{font-size:13px;color:var(--soft);white-space:nowrap}
 .goal b{color:var(--ink);font-family:"Baloo 2",sans-serif;font-size:16px}
-.np{max-width:100%;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;max-width:100%;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np>span{overflow:hidden;text-overflow:ellipsis}
+.npa{font-style:normal;color:#ffb3c9;display:none}
+.np[href]{cursor:pointer}
+.np[href] .npa{display:inline}
+.np[href]:hover{background:rgba(255,255,255,.14)}
+.livec{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:0 0 10px;border-radius:12px;background:rgba(255,0,51,.14);border:1px solid rgba(255,0,51,.4);color:var(--ink);text-decoration:none;text-align:left}
+.livec:hover{background:rgba(255,0,51,.22)}
+.livec small{display:block;font-size:13px;color:var(--soft)}
+.ldot{width:10px;height:10px;border-radius:50%;background:#ff3355;box-shadow:0 0 0 4px rgba(255,51,85,.25);flex:none}
+.games{display:grid;gap:6px;margin:0 0 14px;text-align:left}
+.game{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;padding:6px;border-radius:12px;color:var(--ink);text-decoration:none}
+.game:hover{background:rgba(255,255,255,.06)}
+.game img{width:44px;height:44px;border-radius:10px;background:#0b0b20}
+.game small{display:block;font-size:13px;color:var(--soft)}
 .note{position:absolute;left:8px;top:6px;font-style:normal;font-size:16px;color:var(--screen);opacity:0;pointer-events:none}
 .playing .note{animation:note 3s ease-out infinite}
 .playing .n2{animation-delay:1.5s;left:20px}
@@ -250,7 +264,7 @@ button[aria-pressed=false]{color:var(--soft)}
       </svg>
       <div class="mid">
         <span class="goal">Level <b id="lvl">1</b> · Goal <b id="goal">50</b></span>
-        <span class="np" id="np">Tap to play music</span>
+        <a class="np" id="np" target="_blank" rel="noopener"><span id="npt">Tap to play music</span><i class="npa" aria-hidden="true">↗</i></a>
       </div>
       <div class="tvw">
         <svg id="tv" viewBox="0 0 100 116" aria-label="TV Boy">
@@ -313,7 +327,7 @@ const store={get(k,d){try{const v=localStorage.getItem(KEY+k);return v?JSON.pars
 let hist=store.get('history',null);
 if(!hist||typeof hist!=='object'||!Array.isArray(hist.recent))hist={best:0,played:0,stars:0,secs:0,recent:[]};
 if(!Array.isArray(hist.board))hist.board=hist.recent.map(r=>Object.assign({n:'Guest'},r)).sort((a,b)=>b.s-a.s||a.t-b.t).slice(0,10);
-const YT='https://www.youtube.com/channel/UCsh-8ZRSB5vfTsIrpoOhClA',SUB=YT+'?sub_confirmation=1';
+const YT='https://www.youtube.com/channel/UCsh-8ZRSB5vfTsIrpoOhClA',SUB=YT+'?sub_confirmation=1',LIVE=YT+'/streams',SONG=t=>YT+'/search?query='+encodeURIComponent(t);
 let prefs=Object.assign({music:true,pops:true,rain:false,brk:0,name:'',help:0,asked:0},store.get('prefs',{}));
 let grid=[],score=0,stars=0,goal=50,moves=0,secs=0,lastTap=0,recorded=false,busy=false,over=false,nid=1,cs=60,gap=4,pd=10;
 const els=new Map();
@@ -357,10 +371,9 @@ fetch('music/playlist.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then
   if(t.length&&!loaded){TRACKS=t;shuffle();setNP()}
 }).catch(()=>{});
 function setNP(){
-  const np=$('np');
-  if(!prefs.music)np.textContent='Music off';
-  else if(!unlocked)np.textContent='Tap to play music';
-  else np.textContent='♪ '+TRACKS[order[ti]][1];
+  const np=$('np'),t=$('npt'),on=prefs.music&&unlocked;
+  t.textContent=!prefs.music?'Music off':!unlocked?'Tap to play music':'♪ '+TRACKS[order[ti]][1];
+  if(on){np.href=SONG(TRACKS[order[ti]][1]);np.title='Find this song on YouTube'}else{np.removeAttribute('href');np.removeAttribute('title')}
   stage.classList.toggle('playing',prefs.music&&!au.paused);
 }
 function load(){au.src='music/'+encodeURIComponent(TRACKS[order[ti]][0])+'.mp3';loaded=true;setNP()}
@@ -651,7 +664,11 @@ fetch('videos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(l=>{
   if(!vids.length)return;$('promo').hidden=false;showPromo(false);
   if(vids.length>1&&!RM)setInterval(()=>{if(document.hidden)return;pi=(pi+1)%Math.min(5,vids.length);showPromo(true)},9000);
 }).catch(()=>{});
+let games=[];
+fetch('games.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(l=>{games=(Array.isArray(l)?l:[]).filter(g=>g&&typeof g.name==='string'&&typeof g.url==='string'&&g.url.startsWith('https://aestheticgame.github.io/')&&!g.url.includes('/lofi-pond'))}).catch(()=>{});
 function showVideos(){
+  const wrapEl=document.createElement('div'),live=document.createElement('a'),dot=document.createElement('span'),lt=document.createElement('span'),lb=document.createElement('b'),ls=document.createElement('small');
+  live.className='livec';live.href=LIVE;live.target='_blank';live.rel='noopener';dot.className='ldot';lb.textContent='Live streams';ls.textContent='Lofi radio sessions with Frog & TV Boy';lt.append(lb,ls);live.append(dot,lt);
   const x=document.createElement('div');x.className='vids';
   vids.slice(0,6).forEach(v=>{
     const a=document.createElement('a'),im=document.createElement('img'),d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span');
@@ -659,7 +676,15 @@ function showVideos(){
     b.textContent=v.title;s.textContent=v.date?new Date(v.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
     d.append(b,s);a.append(im,d);x.appendChild(a);
   });
-  showOv('Aesthetic Lofi','Fresh lofi mixes with Frog & TV Boy.',[['Subscribe on YouTube',null,'yt',SUB],['Close',()=>{if(over)gameOver();else hideOv()}]],x);
+  wrapEl.append(live,x);
+  if(games.length){
+    const h=document.createElement('h3'),gl=document.createElement('div');h.textContent='More cozy games';gl.className='games';
+    games.slice(0,6).forEach(g=>{const a=document.createElement('a'),im=document.createElement('img'),d=document.createElement('div'),b=document.createElement('b'),sm=document.createElement('small');
+      a.className='game';a.href=g.url;a.target='_blank';a.rel='noopener';im.alt='';im.loading='lazy';im.onerror=()=>{im.style.visibility='hidden'};im.src=g.url.replace(/\/?$/,'/')+'apple-touch-icon.png';
+      b.textContent=g.name;sm.textContent=g.tagline||'';d.append(b,sm);a.append(im,d);gl.appendChild(a)});
+    wrapEl.append(h,gl);
+  }
+  showOv('Aesthetic Lofi','Fresh lofi mixes with Frog & TV Boy.',[['Subscribe on YouTube',null,'yt',SUB],['Close',()=>{if(over)gameOver();else hideOv()}]],wrapEl);
 }
 $('bVids').onclick=showVideos;
 const fine=matchMedia('(pointer:fine)').matches;
